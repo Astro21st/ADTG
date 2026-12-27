@@ -1,0 +1,96 @@
+# ============================================================
+# .gitignore — AI Drum Track Generator (สร้าง repo ในโฟลเดอร์ prep_folder)
+# เก็บเฉพาะโค้ด notebook ผลลัพธ์ขนาดเล็ก และไฟล์ตัวอย่าง
+# ไม่เก็บข้อมูลชุดฝึก น้ำหนักแบบจำลอง และไฟล์ขนาดใหญ่ (GitHub รับไฟล์ไม่เกิน 100 MB)
+# ============================================================
+
+# ---------- ระบบปฏิบัติการและโปรแกรมแก้ไข ----------
+.DS_Store
+__MACOSX/
+._*
+Thumbs.db
+desktop.ini
+~$*
+*.swp
+.vscode/
+.idea/
+
+# ---------- Python / Jupyter ----------
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+venv/
+venv*/
+.venv/
+env/
+
+# ---------- ข้อมูลลับ (ห้ามขึ้น GitHub) ----------
+.env
+.env.*
+kaggle.json
+.kaggle/
+.huggingface/
+*.token
+credentials*.json
+*.pem
+*.key
+
+# ---------- ไฟล์บีบอัด (ชุดข้อมูล ผลจาก Drive และ checkpoint) ----------
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+
+# ---------- น้ำหนักแบบจำลอง ----------
+# Wav2Vec2 โหลดใหม่ได้ด้วย 8_dl_model.py · adapter ของ Llama ให้เผยแพร่ผ่าน Hugging Face Hub แทน
+my_local_model/
+trained_model*/
+final_best*/
+checkpoint-*/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.gguf
+*.onnx
+
+# ---------- SoundFont และไฟล์เสียง ----------
+*.sf2
+*.sf3
+my_wav_files/
+*.wav
+*.mp3
+*.flac
+
+# ---------- ชุดข้อมูลจากภายนอก (ดาวน์โหลดใหม่ด้วยสคริปต์ 1, 2 และ 15) ----------
+lmd_full/
+lmd_matched/
+metadata/
+slms_dataset/
+Drum_Dataset*/
+processed_dataset/
+eval/
+eval_extra/
+eval_indep/
+generated_drums/
+
+# ---------- ไฟล์ MIDI: ไม่เก็บ ยกเว้นตัวอย่างที่อ้างในเล่ม ----------
+*.mid
+*.midi
+*.MID
+!examples/
+!examples/*.mid
+!f056f69e7f9b33a75f25033e2c16fede_CHORUS.mid
+!f056f69e7f9b33a75f25033e2c16fede_CHORUS_Classical_T0.9_seed42_AI_drums.mid
+
+# ---------- เอกสารเล่มและไฟล์ที่ไม่ใช่โค้ด (กันไว้ หากสร้าง repo ที่โฟลเดอร์ชั้นบน) ----------
+*.docx
+*.pptx
+*.pdf
+เล่มสารนิพนธ์/
+ตัวอย่างเล่มจบ/
+ตัวอย่างสไลด์จบ/
+Claude outputs/

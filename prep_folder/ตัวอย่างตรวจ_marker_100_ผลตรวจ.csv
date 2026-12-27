@@ -1,0 +1,101 @@
+﻿ลำดับ,แนวเพลง,ไฟล์,ห้องเพลงที่ (โดยประมาณ),ข้อความ marker,ท่อนที่ระบบกำหนด,ถูกต้องไหม (ถูก/ผิด/ไม่แน่ใจ),ท่อนที่ควรเป็น,หมายเหตุ,วิธีตัดสิน
+1,Classical,0275cee1c571e4c8ab1979db373d7f56.mid,80,Interlude,BRIDGE,ผิด,INST,ช่วง 3 ห้องเพลงระหว่าง CHORUS กับ Verse; แนวร้อง Soprano เงียบตลอดช่วง,เนื้อหาในไฟล์
+2,Classical,394af3ae921d2dd34b27c03fcd87e843.mid,58,Interlude,BRIDGE,ผิด,INST,ช่วง 3.8 ห้องเพลงระหว่าง CHORUS กับ Verse 2; แนวร้อง Soprano/Alto/Tenor/Bass เงียบตลอดช่วง ขณะที่ร้องในท่อน CHORUS ก่อนหน้า; Strings เล่นทำนองแทน,เนื้อหาในไฟล์
+3,Classical,d85df09dd1c5da852fcd68bed3cfd30a.mid,136,Postlude,OUTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+4,Classical,16178969c1ba7573a3eb171e96b90880.mid,2,Intro,INTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+5,Jazz,7a54acfb0dfc24c8142615a2755996f9.mid,41,REFRAIN b,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+6,Classical,413040e2627bbd812eb211f4b484a0dc.mid,46,Postlude,OUTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+7,Classical,1680ee0d0912b108da5b3736be4651ac.mid,2,Prelude/BOLD,INTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+8,Classical,3bac8c0c2d82d895a2e057293837288b.mid,1,Setup,INTRO,ผิด,OTHER,ห้องตั้งค่า 1 ห้องเพลงที่ห้องแรก ไม่มีโน้ต ท่อนถัดไปคือ Prelude,เนื้อหาในไฟล์
+9,Pop,0ebf3dd5c9e044d652bc0ef655d43b88.mid,46,Interlude,BRIDGE,ไม่แน่ใจ,,ช่วงยาว 20 ห้องเพลงหลัง Chorus; แทร็กร้อง (Bono) ยังร้องบางส่วน (1.4 เทียบกับ 3.0 โน้ตต่อห้องเพลงในท่อนก่อน) อาจเป็นช่วงบรรเลงหรือโซโลปนร้อง,เนื้อหาในไฟล์
+10,Classical,c279e1e1364d7c35d4409cc900222dc6.mid,2,Moderato,OTHER,ผิด,INTRO,คำบอกความเร็วที่ห้องที่ 2 ต่อจาก Setup ก่อน Verse 1 คือช่วงเปิดเพลง,ตำแหน่ง
+11,Classical,698c9cbff293b0fac0fe6a4b73112054.mid,6,Verse 1,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+12,Classical,70d4aa54a7efac71a1e86a73fa7bfdc3.mid,13,Melo1-1,OTHER,ผิด,VERSE,ไฟล์แบ่งท่อนแบบเพลงญี่ปุ่น Melo1/Melo2/Melo3 (A-melo = verse); ต่อจาก Intro และแทร็ก Melody1 เล่นทำนอง,แบบแผน+เนื้อหาในไฟล์
+13,Jazz,3e2284cc9e4904536ca98167f3f57e49.mid,30,Interlude,BRIDGE,ผิด,INST,ช่วง 4 ห้องเพลงระหว่าง QUARTET. กับ Verse 2; แนวร้อง Soprano เงียบตลอดช่วง,เนื้อหาในไฟล์
+14,Pop,1cf80a4db0e6a67dfa2169a1fe1893ef.mid,25,verse,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+15,Classical,dc080c8ebba19b91f5a80139e2a5e82b.mid,54,CHORUS B,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+16,Rock,1dddbfee2b978dff342e8b8520bb2201.mid,39,Pre-Chorus:,PRECHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+17,Classical,49442f70633bc6026dde250e6ac9ecd4.mid,18,Verse 2,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+18,Disco,5b53d9dde5eb251cea535ffd241821d9.mid,25,CHORUS,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+19,Jazz,9ed32b4db166a3d545d8c6ef976200fe.mid,52,CHORUS,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+20,Jazz,bdf740e403b5a11fcadfa3827b35283d.mid,29,Ending,OUTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+21,Classical,91f15612c7832387b37e95997dae2cf0.mid,22,Verse 2,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+22,Rock,520180a8b3b23f3b560768d6a694bed8.mid,54,C,OTHER,ถูก,,"ตัวอักษรกำกับตอน (A, B, C, D) ไม่บอกท่อน",ข้อความ
+23,Classical,e7cd3d8bf364723af212776913e5eb2c.mid,58,Chorus 2,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+24,Classical,5f016acb86a76079f3a19046bf263ebd.mid,58,Interlude,BRIDGE,ผิด,INST,ช่วง 4 ห้องเพลงระหว่าง CHORUS กับ Verse 2; แนวร้อง Soprano/Alto/Tenor/Bass เงียบตลอดช่วง ขณะที่ร้องในท่อน CHORUS ก่อนหน้า; Piccolo เล่นทำนองแทน,เนื้อหาในไฟล์
+25,Metal,5a7db55edbb9ecd221da6348ebe8bc54.mid,20,Pre chorus,PRECHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+26,Reggae,9bc9793d834dae55016537df7c65d0be.mid,26,Chorus,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+27,Pop,1d07a9718d277efa094ec676438ccf5d.mid,49,Verse,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+28,Rock,42435f6803833da860690ae4060f7fb8.mid,54,Chorus,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+29,Rock,bb5668ec61c5d63eb7c050b20dfa60de.mid,30,Refrao,OTHER,ผิด,CHORUS,"Refrão เป็นภาษาโปรตุเกส แปลว่า chorus (ท่อนสุดท้ายต่อจาก A, B)",ข้อความ
+30,Classical,bc0544843381d9fbd4c3cce6df6cdfdb.mid,38,Interlude,BRIDGE,ผิด,INST,ช่วง 8 ห้องเพลงระหว่าง CHORUS กับ Verse 2; แนวร้อง Soprano เงียบตลอดช่วง,เนื้อหาในไฟล์
+31,Classical,abd4a0513f2dc00c620a20b9dc0e6771.mid,50,Interlude,BRIDGE,ผิด,INST,ช่วง 3.8 ห้องเพลงระหว่าง Verse 1 กับ Verse 3; แนวร้อง Soprano เงียบตลอดช่วง,เนื้อหาในไฟล์
+32,Classical,f92614f0af003cedf209bb927c9449b2.mid,25,Chorus,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+33,Metal,fb6ae095d99ba829fe6ccb80f138a097.mid,13,Pre-Chorus,PRECHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+34,Classical,efac7fd7de613c6a35b3217cc6a0766b.mid,91,Guitar Solo,SOLO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+35,Classical,55b8c0aab13c84d286e082c365d2fb86.mid,122,Verse 6,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+36,Classical,bd45eb5ef9e414f0b762425ae541db15.mid,42,Ensemble In (D),OTHER,ถูก,,"ชื่อบอกผู้ร้องแบบละครเพลง (Ensemble In, Simon In, Finale) ไม่บอกท่อน",ข้อความ
+37,Classical,2502a4dd0ead0da9ce18bfcfb93f66f9.mid,146,5,OTHER,ถูก,,ตัวเลขกำกับตอน ไม่บอกท่อน,ข้อความ
+38,Rock,34bd054d5351a505d5bc9e74f4fc03c4.mid,186,Instrument 2,INST,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+39,Classical,80b08b96e499e385797161d1bbda7367.mid,37,(Ending),OUTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+40,Classical,76e66f19c8ceea6da516c1afafcb5405.mid,65,Postlude,OUTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+41,Classical,20c92cb5d2c607849f54cb3c36981b72.mid,73,Riff 2,OTHER,ไม่แน่ใจ,,ทั้งเพลงแบ่งท่อนเป็น Riff 1–4 และไม่มีแทร็กร้อง ไม่มีท่อนอื่นให้เทียบ,เนื้อหาในไฟล์
+42,Classical,f94dcf973387bbeb18c6514c7f4d42fe.mid,51,Pre-Chorus,PRECHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+43,Classical,b29428366b150e3aececcf3dd87ab1fa.mid,193,Outro 1,OUTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+44,Classical,fd0fa211e0575035328db099b24b9c75.mid,137,CHORUS,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+45,Jazz,018a393da8d53df2271500f9e241254f.mid,20,Verse 2,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+46,Country,6254cb03d3874c8d3a633234dfe43688.mid,4,verse,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+47,Classical,3116aa17493e812eb3265f8fcc75ca4c.mid,34,Interlude,BRIDGE,ผิด,INST,ช่วง 4 ห้องเพลงระหว่าง Chorus กับ Verse 2; แทร็ก Vocal เงียบตลอดช่วง,เนื้อหาในไฟล์
+48,Classical,7fda06c6cdcdb7276a4a754141a65f40.mid,1,Setup,INTRO,ผิด,OTHER,ห้องตั้งค่า 1 ห้องเพลงที่ห้องแรก ไม่มีโน้ต ท่อนถัดไปคือ Prelude,เนื้อหาในไฟล์
+49,Classical,c49cdefb05be666b53e6031a11b11140.mid,1,Setup,INTRO,ผิด,OTHER,ห้องตั้งค่า 1 ห้องเพลงที่ห้องแรก ไม่มีโน้ต ท่อนถัดไปคือ Prelude,เนื้อหาในไฟล์
+50,Pop,50fbd735f4e8401b34d79e937923dd7c.mid,87,Instrumental,INST,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+51,Rock,79fb39d12915dd13c30502619b492f31.mid,57,Interlude,BRIDGE,ผิด,INST,ช่วง 12 ห้องเพลงหลัง Chorus 2 ก่อน Solo; แทร็กร้องทั้ง 3 แทร็กแทบเงียบ (1 โน้ต),เนื้อหาในไฟล์
+52,Rock,39b11fc76e1565807e6c46eeb66dd20c.mid,75,Instr. Break:,INST,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+53,Pop,1d5f4d14a42e8cbcee874a7eb331064a.mid,118,End,OTHER,ผิด,OUTRO,marker สุดท้ายของเพลง ยาว 4 ห้องเพลง,ข้อความ+ตำแหน่ง
+54,Classical,610a7a79d871aeb56d2682b108432a46.mid,32,QUARTETTE,OTHER,ไม่แน่ใจ,,แนวร้องทั้ง 4 แนวร้องพร้อมกัน อยู่ตำแหน่งเดียวกับท่อนฮุก (Verse 1 → DUET → QUARTETTE → Interlude) น่าจะเป็น CHORUS แต่ชื่อบอกการเรียบเรียงเสียงร้อง ไม่ใช่ชื่อท่อน,ตำแหน่ง+เนื้อหาในไฟล์
+55,Metal,0295e430135a738077ca756e7de18e28.mid,97,Pre-Chorus:,PRECHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+56,Rock,45cd9c65a1b32193552b99573dfdf44a.mid,116,GUITAR SOLO,SOLO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+57,Classical,c073dd3379c0e3cfd7b791605c17f0f0.mid,45,Chorus 2 (E),CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+58,Rock,cb50d24e03f113ba8655da7796116f55.mid,81,C,OTHER,ถูก,,"ตัวอักษรกำกับตอน (A, B, C, D) ไม่บอกท่อน",ข้อความ
+59,Classical,17c2795a4cafec862313d73e21590290.mid,62,Postlude,OUTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+60,Classical,ed73395ac68c488a41c749b3351f0b85.mid,194,P,OTHER,ถูก,,"ตัวอักษรกำกับตอน (…, N Outro, O, P, Q) ไม่บอกท่อน",ข้อความ
+61,Rock,439032891196eb45b575c14fdeaa2c8d.mid,85,verse 6,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+62,Classical,d9b0bba0c129fa1cc21180b0ef1ac76f.mid,50,CHORUS,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+63,Classical,4ad2c2621118eae6043dee6809dec25b.mid,34,Verse 2,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+64,Rock,9fb87687214048913a3730172995fba4.mid,100,fine (the end),OUTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+65,Classical,f92614f0af003cedf209bb927c9449b2.mid,59,Interlude,BRIDGE,ผิด,INST,ไฟล์มี marker (Bridge) แยกอยู่แล้ว; แนวร้องลดจากราว 3.5 เหลือ 0.26 โน้ตต่อห้องเพลง,เนื้อหาในไฟล์
+66,Classical,81e1f74f9856cab2c503c2c661921beb.mid,70,Guitar Solo,SOLO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+67,Jazz,197727d832409b0b383d995dfebacf5c.mid,74,Interlude,BRIDGE,ผิด,INST,ช่วง 4 ห้องเพลงระหว่าง Chorus กับ Verse 2; แทร็ก Vocal เงียบตลอดช่วง,เนื้อหาในไฟล์
+68,Classical,71bbb2b4b6e55e92a9c2584e177e9a6b.mid,30,Interlude,BRIDGE,ผิด,INST,ช่วง 8 ห้องเพลงระหว่าง Chorus กับ Verse 2; แนวร้อง Soprano เงียบตลอดช่วง,เนื้อหาในไฟล์
+69,Metal,add045e4684c8b705542842f5c7b52ed.mid,60,Break,OTHER,ผิด,INST,ช่วง 9 ห้องเพลงหลัง Chorus ก่อน Main Riff; แทร็กทำนองหลัก (Yu~Ki) เงียบ กลองเบาลง,เนื้อหาในไฟล์
+70,Reggae,20ec4cdb88e509cd2998020a392d8eaf.mid,87,B(2) Instrumental,INST,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+71,Classical,e8753e6d194f959e662d4f9f83bd586a.mid,22,Verse 2,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+72,Classical,1fd50e31f098f5556fefeb777d0f8169.mid,202,Guitar Solo 2 (6:28),SOLO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+73,Classical,6b9435378a783a3ef47d9990962a8a51.mid,18,Interlude,BRIDGE,ผิด,INST,ช่วง 2 ห้องเพลงระหว่าง Verse 1 กับ Verse 2; แทร็ก Voice เงียบตลอดช่วง,เนื้อหาในไฟล์
+74,Jazz,190b6b3fccab44e8a0f2c37f5def15f0.mid,72,vocals solo,SOLO,ถูก,,เป็นโซโลร้อง (แทร็ก vocals เล่นในช่วงนี้) ไม่ใช่โซโลเครื่องดนตรี แต่ตรงกับคำว่า solo,ข้อความ+เนื้อหาในไฟล์
+75,Classical,267543b4b057013c95a8de991b2cdf41.mid,65,Postlude,OUTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+76,Rock,5d95d8898fe65d51adebb5c6953a14e1.mid,2,Intro,INTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+77,Classical,8c16eff68d740ea5978a3a72407d756e.mid,1,Prelude/Moderato,INTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+78,Disco,bed9a219e14cf86f067db6c0bacc37b5.mid,107,Verse 4,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+79,Classical,4852fbdf8888a277b95c738f922d9bb4.mid,83,Pre-Chorus,PRECHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+80,Jazz,a2645fede6fb75c65a49469fa1db56fe.mid,82,Andante sostenuto.,OTHER,ผิด,INTRO,คำบอกความเร็วที่ห้องที่ 2 ก่อน Verse 1 คือช่วงเปิดเพลง,ตำแหน่ง
+81,Classical,23b730539a68c3e51910d1031ebda858.mid,71,CHORUS,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+82,Metal,d3f4ce8a7a6d0a45c8bdbf19c0479d88.mid,116,instr.,INST,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+83,Pop,0ee4de60a8f85052ccc3dfc2b158ebda.mid,46,Last Chorus,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+84,Pop,ae67fbf6075c2be5e5a11eafbdea33ce.mid,5,Verse 1,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+85,Classical,911f4931fbac1476b69eed3fb60d850e.mid,5,Verse1,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+86,Rock,71456248440bd35278a8e1d2999475ef.mid,54,Verse 3,VERSE,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+87,Electronic,1b5927203b28c525429990bf58bd1761.mid,94,Ending,OUTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+88,Jazz,982926cf14ee2466c4279f618883ee36.mid,22,Solo,SOLO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+89,Classical,2185a3dc881d1e8c326628c07c34a4cc.mid,58,CHORUS,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+90,Jazz,7609d1e1f64d707875d93faa355424b3.mid,30,CHORUS,CHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+91,Classical,522d29ab33d4666dea531cbf854a6560.mid,1,Setup,INTRO,ผิด,OTHER,ห้องตั้งค่า 1 ห้องเพลงที่ห้องแรก ไม่มีโน้ต ท่อนถัดไปคือ Prelude,เนื้อหาในไฟล์
+92,Rock,9a55aaaeb0a331de3d2863295c189ecb.mid,2,Intro/Tempo di Marcia,INTRO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+93,Hiphop,18cde9757839e3b609be18c9d7b1d194.mid,163,Dance/Vivace.,OTHER,ผิด,INST,ช่วง 8 ห้องเพลงระหว่าง Chorus กับ Verse 2; แทร็ก Voice เงียบตลอดช่วง,เนื้อหาในไฟล์
+94,Pop,0a4f9d2aa4e14af48cf6da7118dfff4c.mid,1,Setup,INTRO,ผิด,OTHER,ห้องตั้งค่า 1 ห้องเพลงที่ห้องแรก ไม่มีโน้ต ท่อนถัดไปคือ Verse 1,เนื้อหาในไฟล์
+95,Rock,1b45d11fdf02e2b2f930e54f165eca45.mid,73,Pre-Chorus 3,PRECHORUS,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+96,Classical,69cf5aad2e11d972a4978d37af80ab19.mid,38,Interlude,BRIDGE,ผิด,INST,ช่วง 4 ห้องเพลงระหว่าง CHORUS กับ Verse 2; แนวร้อง Soprano/Alto/Tenor/Bass เงียบตลอดช่วง ขณะที่ร้องในท่อน CHORUS ก่อนหน้า; Fiddle เล่นทำนองแทน,เนื้อหาในไฟล์
+97,Metal,2aae376fc5adc5688d0a7e19ae58354d.mid,54,Solo,SOLO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+98,Pop,00a4b64cd2d326ffe30a8b158b5ab81c.mid,101,harmonica solo,SOLO,ถูก,,ข้อความตรงกับท่อนที่ระบบกำหนด,ข้อความ
+99,Rock,39b11fc76e1565807e6c46eeb66dd20c.mid,21,Riff A:,OTHER,ผิด,INST,ช่วง 8 ห้องเพลงระหว่าง Intro กับ Verse 1; แทร็ก Lead และ Voice เงียบ (อาจนับเป็น INTRO ได้),เนื้อหาในไฟล์
+100,Classical,b23f0eac93266fe18c5e03159270a026.mid,18,Interlude,BRIDGE,ผิด,INST,ช่วง 2 ห้องเพลงระหว่าง CHORUS กับ Verse; แนวร้อง Soprano เงียบตลอดช่วง,เนื้อหาในไฟล์

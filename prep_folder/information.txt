@@ -1,0 +1,864 @@
+ต้องการทำโปรเจคป.โทภาค ข เพื่อนำ model transfromer มา fine tune เพื่อให้สามารถสร้างไฟล์ midi กลองแยกต่างหากที่เข้ากับ file midi ที่ผู้ใช้ส่งให้ AI
+
+data source:
+1.LMD_FULL (https://www.kaggle.com/datasets/nddimension/lmd-matched)
+2.SLMS (https://github.com/m-malandro/SLMS)
+3.MSD (https://www.tagtraum.com/msd_genre_datasets.html)
+
+model:
+1. Llama (transfromer model สำหรับ fine tune ให้ AI สร้าง midi กลอง)
+2.Wav2Vec2 (สำหรับใช้หา genre ของ unknow genre midi)
+
+วิธีการ
+1. โดยการนำ SLMS จับคู่กับ LMD และนำมาหา midi ที่มี กลอง (2048 file)
+2.นำ MSD มาจับคู่กับข้อที่ 1 เพื่อหา genre
+3.นำ model Wav2Vec2 มาช่วยระบุแนวเพลง ที่ได้ unknow genre จากข้อ 2 (ผลลัพธ์ที่ได้ >>> {'Electronic': 6, 'Hiphop': 3, 'Jazz': 341, 'Blues': 27, 'Pop': 128, 'RnB': 4, 'Rock': 307, 'Classical': 937, 'Country': 29, 'Disco': 58, 'Reggae': 69, 'Metal': 85, และยังเหลือ 'Unknown_Genre': 54}
+2048)
+4.#@title สร้างไฟล์ token สำหรับ fine-tune Llama (v4: แก้ปัญหาจาก v2 + ตัดเป็นช่วงห้อง + แบ่ง val ระดับเพลง)
+import os, re, json, hashlib, collections
+import symusic
+from miditok import REMI, TokenizerConfig
+import tqdm
+
+# ==========================================
+# ⚙️ 0. ตั้งค่าหลัก
+# ==========================================
+dataset_root      = os.environ.get('ADTG_DATASET_ROOT', '/content/Drum_Dataset_With_Genre/')
+dataset_save_path = os.environ.get('ADTG_SAVE_PATH',    '/content/drive/MyDrive/ADTG/processed_dataset')
+os.makedirs(dataset_save_path, exist_ok=True)
+
+MAX_LENGTH     = 2048                 # ต้องตรงกับเซลล์ fine-tune
+TOKEN_BUDGET   = MAX_LENGTH - 5       # หัก [BOS][Genre][Section] + [SEP] + [EOS]
+BARS_PER_CHUNK = 4                    # Llama รับ 8 ได้ถ้าต้องการบริบทยาวขึ้น
+VAL_RATIO      = 0.10                 # แบ่ง validation ระดับเพลง
+MIN_DRUM_NOTES = 4
+
+GENRES = {'Blues', 'Country', 'Electronic', 'Jazz', 'Pop', 'RnB', 'Classical',
+          'Disco', 'Hiphop', 'Metal', 'Reggae', 'Rock'}   # ต้องตรงกับ special_tokens_map
+
+# ==========================================
+# ⚙️ 1. Tokenizer (config เดิม → vocab 516 เท่าเดิม)
+# ==========================================
+config = TokenizerConfig(
+    num_velocities=16,
+    use_chords=True,
+    use_programs=True,
+    use_tempos=True,
+    use_time_signatures=True,
+)
+tokenizer = REMI(config)
+tokenizer.save_params(os.path.join(dataset_save_path, 'miditok_remi_params.json'))  # ใช้โหลดตอน inference ให้ vocab ตรงกันแน่นอน
+
+# ==========================================
+# ⚙️ 2. แปลงชื่อท่อน
+#    ตัดอักขระที่ไม่ใช่ตัวอักษรออกก่อน → "Pre-Chorus:", "Prechorus", "pre chorus" กลายเป็น "prechorus" เหมือนกัน
+#    (v2 เดิม: "Prechorus" ถูกนับเป็น CHORUS)
+# ==========================================
+section_priority = [
+    ('prechorus', 'PRECHORUS'),
+    ('chorus', 'CHORUS'),
+    ('refrain', 'CHORUS'),
+    ('verse', 'VERSE'),
+    ('setup', 'INTRO'),
+    ('intro', 'INTRO'),
+    ('prelude', 'INTRO'),
+    ('ending', 'OUTRO'),
+    ('outro', 'OUTRO'),
+    ('postlude', 'OUTRO'),
+    ('coda', 'OUTRO'),
+    ('fine', 'OUTRO'),
+    ('interlude', 'BRIDGE'),
+    ('bridge', 'BRIDGE'),
+    ('solo', 'SOLO'),          # ครอบคลุม guitar solo / drum solo
+    ('instrumental', 'INST'),
+    ('inst', 'INST'),
+]
+
+def normalize_section_name(text):
+    squashed = re.sub(r'[^a-z]', '', text.lower())
+    for key, val in section_priority:
+        if key in squashed:
+            return val
+    return 'OTHER'
+
+def get_boundaries(score):
+    """คืน [(start, end, label)] ของทุกท่อน รวมท่อนสุดท้ายจนจบเพลง
+    marker ที่อยู่เวลาเดียวกัน → เลือกอันที่เป็นชื่อท่อนจริง (ไม่ให้ marker ขยะมาทับ)"""
+    by_time = {}
+    for m in score.markers:
+        label = normalize_section_name(m.text)
+        if m.time not in by_time or (by_time[m.time] == 'OTHER' and label != 'OTHER'):
+            by_time[m.time] = label
+    times = sorted(by_time)
+    song_end = score.end()
+    out = []
+    for i, t in enumerate(times):
+        end = times[i + 1] if i + 1 < len(times) else song_end   # v2 เดิมทิ้งท่อนสุดท้าย
+        out.append((t, end, by_time[t]))
+    return out
+
+def ticks_per_bar(score, t):
+    num, den = 4, 4
+    for ts in score.time_signatures:            # เรียงตามเวลาแล้ว
+        if ts.time <= t:
+            num, den = ts.numerator, ts.denominator
+        else:
+            break
+    return max(1, int(score.ticks_per_quarter * 4 * num / den))
+
+def to_ids(tok_seq):
+    if hasattr(tok_seq, 'ids'):
+        return tok_seq.ids
+    if isinstance(tok_seq, list):                 # กรณี tokenizer คืนหลาย stream
+        return [i for s in tok_seq for i in (s.ids if hasattr(s, 'ids') else s)]
+    return list(tok_seq)
+
+# ==========================================
+# 🏭 3. ประมวลผล
+# ==========================================
+midi_files = sorted(
+    os.path.join(dp, f)
+    for dp, _, fs in os.walk(dataset_root)
+    if '__MACOSX' not in dp
+    for f in fs
+    if f.lower().endswith(('.mid', '.midi')) and not f.startswith('._')   # รับ .MID ตัวใหญ่ด้วย
+)
+
+stats = collections.Counter()
+section_counts, genre_counts, chunk_bars = collections.Counter(), collections.Counter(), collections.Counter()
+errors = collections.Counter()
+train_data, val_data = [], []
+
+def encode_window(score, w_start, w_end):
+    """ตัดช่วง [w_start, w_end) แล้วเลื่อนให้เริ่มที่ 0 → (input_ids, target_ids) หรือ None"""
+    sub = score.clip(w_start, w_end).shift_time(-w_start)
+    drums = [t for t in sub.tracks if t.is_drum and len(t.notes) > 0]
+    insts = [t for t in sub.tracks if not t.is_drum and len(t.notes) > 0]   # clip() เก็บแทร็กว่างไว้ ต้องนับโน้ตเอง
+    if not insts or sum(len(t.notes) for t in drums) < MIN_DRUM_NOTES:
+        return None
+    inp, tgt = sub.copy(), sub.copy()
+    inp.tracks, tgt.tracks = insts, drums
+    return to_ids(tokenizer(inp)), to_ids(tokenizer(tgt))
+
+print(f"🚀 ประมวลผล {len(midi_files)} ไฟล์ ... (Output: {dataset_save_path})")
+
+for file_path in tqdm.tqdm(midi_files):
+    genre = os.path.basename(os.path.dirname(file_path))
+    if genre not in GENRES:                       # เช่น Unknown_Genre → เดิมจะถูกแปลงเป็น Rock เงียบ ๆ ในเซลล์เทรน
+        stats['skipped_unknown_genre'] += 1
+        continue
+    song_id = os.path.splitext(os.path.basename(file_path))[0]
+    song_key = f"{genre}/{song_id}"
+    is_val = int(hashlib.md5(song_key.encode()).hexdigest(), 16) % 1000 < VAL_RATIO * 1000
+
+    try:
+        score = symusic.Score(file_path)
+    except Exception as e:
+        errors[type(e).__name__] += 1
+        stats['skipped_songs'] += 1
+        continue
+
+    song_samples = 0
+    for s_idx, (start, end, label) in enumerate(get_boundaries(score)):
+        if label == 'OTHER':
+            continue
+        if end - start < ticks_per_bar(score, start):             # สั้นกว่า 1 ห้อง (ตาม TPQ จริงของไฟล์)
+            stats['sections_too_short'] += 1
+            continue
+
+        # --- ตัดท่อนเป็นช่วงละ BARS_PER_CHUNK ห้อง; ถ้ายาวเกินงบ → แบ่งครึ่งจนเหลือ 1 ห้อง ---
+        w_start, b_idx = start, 0
+        while w_start < end:
+            bar = ticks_per_bar(score, w_start)
+            n_bars = BARS_PER_CHUNK
+            w_end = min(w_start + n_bars * bar, end)
+            if w_end - w_start < bar // 2:                          # เศษท้ายท่อนสั้นกว่าครึ่งห้อง
+                break
+            while True:
+                try:
+                    res = encode_window(score, w_start, w_end)
+                except Exception as e:
+                    errors[type(e).__name__] += 1
+                    res = None
+                if res is None:
+                    stats['windows_no_notes'] += 1
+                    break
+                inp_ids, tgt_ids = res
+                if len(inp_ids) + len(tgt_ids) <= TOKEN_BUDGET:
+                    rec = {
+                        "id": f"{song_id}_{genre}_s{s_idx}_b{b_idx}",
+                        "song": song_key,
+                        "genre": genre,
+                        "section": label,
+                        "n_bars": n_bars if w_end - w_start >= n_bars * bar else round((w_end - w_start) / bar, 2),
+                        "input_tokens": inp_ids,
+                        "target_tokens": tgt_ids,
+                    }
+                    (val_data if is_val else train_data).append(rec)
+                    section_counts[label] += 1
+                    genre_counts[genre] += 1
+                    chunk_bars[n_bars] += 1
+                    song_samples += 1
+                    break
+                if n_bars == 1:
+                    stats['windows_over_budget_dropped'] += 1
+                    break
+                n_bars //= 2                                         # 4 → 2 → 1
+                w_end = min(w_start + n_bars * bar, end)
+            w_start = w_end if res is not None else min(w_start + n_bars * bar, end)
+            b_idx += 1
+
+    stats['processed_songs'] += 1
+    stats['val_songs' if is_val else 'train_songs'] += 1 if song_samples else 0
+
+# ==========================================
+# 💾 บันทึก
+# ==========================================
+train_file = os.path.join(dataset_save_path, 'drum_llama_v4_train.json')
+val_file   = os.path.join(dataset_save_path, 'drum_llama_v4_val.json')
+with open(train_file, 'w') as f: json.dump(train_data, f)
+with open(val_file, 'w') as f:   json.dump(val_data, f)
+
+lens = sorted(len(d['input_tokens']) + len(d['target_tokens']) + 5 for d in train_data + val_data)
+print(f"\n✅ เสร็จสิ้น → {train_file}\n                {val_file}")
+print(f"📊 เพลงที่ประมวลผล: {stats['processed_songs']} · ข้าม (อ่านไม่ได้): {stats['skipped_songs']} · ข้าม (ไม่รู้แนว): {stats['skipped_unknown_genre']}")
+print(f"   ตัวอย่าง train: {len(train_data)} ({stats['train_songs']} เพลง) · val: {len(val_data)} ({stats['val_songs']} เพลง)")
+if lens:
+    print(f"   ความยาวลำดับรวม: มัธยฐาน {lens[len(lens)//2]} · สูงสุด {lens[-1]} (limit {MAX_LENGTH})")
+print(f"   ช่วงห้อง: {dict(sorted(chunk_bars.items(), reverse=True))} · ทิ้งเพราะยาวเกิน: {stats['windows_over_budget_dropped']}")
+print(f"   ท่อน: {dict(section_counts.most_common())}")
+print(f"   แนว: {dict(genre_counts.most_common())}")
+if errors:
+    print(f"   ⚠️ error ระหว่างแปลง: {dict(errors)}")
+
+
+5.#@title Fine-tune Llama-3.1-8B QLoRA (v4: vocab 541 + loss เฉพาะกลอง + dynamic padding + validation)
+import os
+os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"   # ต้องตั้งก่อน CUDA เริ่มทำงาน
+
+import json, pickle, random
+import numpy as np
+import torch
+from torch.utils.data import Dataset, Subset
+from transformers import AutoModelForCausalLM, BitsAndBytesConfig, TrainingArguments, Trainer
+from transformers.trainer_utils import get_last_checkpoint
+from peft import prepare_model_for_kbit_training, LoraConfig, get_peft_model
+from miditok import REMI, TokenizerConfig
+
+data_dir   = os.environ.get('ADTG_SAVE_PATH', '/content/drive/MyDrive/ADTG/processed_dataset')
+output_dir = os.environ.get('ADTG_OUTPUT_DIR', '/content/drive/MyDrive/ADTG/trained_model_llama3_v4')  # ⚠️ โฟลเดอร์ใหม่ — checkpoint เก่า (vocab 128,256) resume ไม่ได้
+MAX_LENGTH   = 2048
+EVAL_SUBSET  = 1000     # ประเมินระหว่างเทรนด้วย val บางส่วน (val ทั้งชุดช้าเกินไปสำหรับ 8B)
+
+# ==========================================
+# 1. Vocabulary: REMI 516 + special 25 = 541
+# ==========================================
+params_file = os.path.join(data_dir, 'miditok_remi_params.json')
+if os.path.exists(params_file):
+    midi_tokenizer = REMI(params=params_file)      # ใช้ vocab เดียวกับตอน tokenize แน่นอน
+else:
+    midi_tokenizer = REMI(TokenizerConfig(num_velocities=16, use_chords=True, use_programs=True,
+                                          use_tempos=True, use_time_signatures=True))
+vocab_size = midi_tokenizer.vocab_size
+
+special_names = ["PAD", "BOS", "EOS", "SEP",
+                 "Blues", "Country", "Electronic", "Jazz", "Pop", "RnB",
+                 "Classical", "Disco", "Hiphop", "Metal", "Reggae", "Rock",
+                 "INTRO", "VERSE", "CHORUS", "BRIDGE", "SOLO", "INST",
+                 "OUTRO", "PRECHORUS", "OTHER"]
+special_tokens_map = {name: vocab_size + i for i, name in enumerate(special_names)}   # ลำดับ/ID เท่าเดิม
+final_vocab_size = vocab_size + len(special_tokens_map)
+PAD, BOS, EOS, SEP = (special_tokens_map[k] for k in ("PAD", "BOS", "EOS", "SEP"))
+print(f"🔤 REMI vocab {vocab_size} + special {len(special_tokens_map)} = {final_vocab_size}")
+
+# ==========================================
+# 2. Dataset: loss เฉพาะส่วนกลอง + ไม่ pad ล่วงหน้า
+# ==========================================
+class DrumGenerationDataset(Dataset):
+    def __init__(self, json_file, max_length=MAX_LENGTH):
+        with open(json_file) as f:
+            data = json.load(f)
+        self.samples, skipped = [], 0
+        for item in data:
+            if item['genre'] not in special_tokens_map or item['section'] not in special_tokens_map:
+                raise ValueError(f"ไม่รู้จัก genre/section: {item['genre']} / {item['section']} ({item['id']})")
+            prefix = [BOS, special_tokens_map[item['genre']], special_tokens_map[item['section']]] \
+                     + item['input_tokens'] + [SEP]
+            target = item['target_tokens'] + [EOS]
+            if len(prefix) + len(target) > max_length:     # v4 ตัดเป็นช่วงห้องแล้ว ไม่ควรเกิด
+                skipped += 1
+                continue
+            ids = np.asarray(prefix + target, dtype=np.int16)
+            self.samples.append((ids, len(prefix)))
+        del data
+        if skipped:
+            print(f"⚠️ ข้าม {skipped} ตัวอย่างที่ยาวเกิน {max_length}")
+
+    def __len__(self):
+        return len(self.samples)
+
+    def __getitem__(self, idx):
+        ids, prefix_len = self.samples[idx]
+        input_ids = torch.from_numpy(ids.astype(np.int64))
+        labels = input_ids.clone()
+        labels[:prefix_len] = -100          # ไม่คิด loss กับ genre/section/เครื่องดนตรี/SEP → เรียนเฉพาะกลอง + EOS
+        return {"input_ids": input_ids, "labels": labels}
+
+def collate_fn(batch):
+    """pad เท่าตัวที่ยาวที่สุดใน batch (batch=1 → ไม่มี pad เลย)"""
+    L = max(len(b["input_ids"]) for b in batch)
+    input_ids = torch.full((len(batch), L), PAD, dtype=torch.long)
+    labels = torch.full((len(batch), L), -100, dtype=torch.long)
+    attention_mask = torch.zeros((len(batch), L), dtype=torch.long)
+    for i, b in enumerate(batch):
+        n = len(b["input_ids"])
+        input_ids[i, :n] = b["input_ids"]
+        labels[i, :n] = b["labels"]
+        attention_mask[i, :n] = 1
+    return {"input_ids": input_ids, "attention_mask": attention_mask, "labels": labels}
+
+train_dataset = DrumGenerationDataset(os.path.join(data_dir, 'drum_llama_v4_train.json'))
+val_full      = DrumGenerationDataset(os.path.join(data_dir, 'drum_llama_v4_val.json'))
+random.seed(42)
+eval_dataset  = Subset(val_full, sorted(random.sample(range(len(val_full)), min(EVAL_SUBSET, len(val_full)))))
+print(f"📚 train {len(train_dataset)} · val {len(val_full)} (ใช้ประเมินระหว่างเทรน {len(eval_dataset)})")
+
+# ==========================================
+# 3. โมเดล Llama-3.1-8B 4-bit
+# ==========================================
+use_bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()   # A100/L4 = bf16 · T4 = fp16
+compute_dtype = torch.bfloat16 if use_bf16 else torch.float16
+print(f"🔧 โหลด Llama-3.1-8B ({'bf16' if use_bf16 else 'fp16'}) ...")
+
+model_id = "meta-llama/Meta-Llama-3.1-8B"
+bnb_config = BitsAndBytesConfig(
+    load_in_4bit=True,
+    bnb_4bit_use_double_quant=True,
+    bnb_4bit_quant_type="nf4",
+    bnb_4bit_compute_dtype=compute_dtype,
+)
+model = AutoModelForCausalLM.from_pretrained(
+    model_id,
+    quantization_config=bnb_config,
+    device_map="auto",
+    attn_implementation="sdpa",
+    dtype=compute_dtype,          # transformers รุ่นเก่ากว่า 4.56 ให้เปลี่ยนเป็น torch_dtype=
+)
+
+# ⭐ ย่อ vocab 128,256 → 541: embed_tokens / lm_head มีแค่แถวที่ใช้จริง และจะถูกเทรนผ่าน modules_to_save
+#    (เดิม ID 0–540 ไปใช้ embedding ของคำภาษาอังกฤษที่ถูก freeze และ logits 128,256 มิติกินหน่วยความจำ ~1 GB/ตัวอย่าง)
+model.resize_token_embeddings(final_vocab_size)
+for cfg in (model.config, model.generation_config):
+    cfg.pad_token_id, cfg.bos_token_id, cfg.eos_token_id = PAD, BOS, EOS   # generation_config เดิมของ Llama มี eos 128001/128009
+model.config.use_cache = False
+
+model = prepare_model_for_kbit_training(
+    model,
+    use_gradient_checkpointing=True,
+    gradient_checkpointing_kwargs={"use_reentrant": False},   # ส่งตรงนี้ ไม่งั้นถูกเขียนทับเป็นค่า default
+)
+
+peft_config = LoraConfig(
+    r=16,
+    lora_alpha=32,
+    target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+    modules_to_save=["embed_tokens", "lm_head"],
+    lora_dropout=0.05,
+    bias="none",
+    task_type="CAUSAL_LM",
+)
+model = get_peft_model(model, peft_config)
+model.print_trainable_parameters()
+
+# ==========================================
+# 4. ตั้งค่าการเทรน
+# ==========================================
+os.makedirs(output_dir, exist_ok=True)
+NUM_EPOCHS, BATCH, GRAD_ACC = 3, 1, 8
+total_steps = -(-len(train_dataset) // (BATCH * GRAD_ACC)) * NUM_EPOCHS
+print(f"🧮 optimizer steps ทั้งหมด ≈ {total_steps}")
+
+training_args = TrainingArguments(
+    output_dir=output_dir,
+    num_train_epochs=NUM_EPOCHS,
+    per_device_train_batch_size=BATCH,
+    per_device_eval_batch_size=1,
+    gradient_accumulation_steps=GRAD_ACC,
+    optim="paged_adamw_8bit",
+    learning_rate=2e-4,
+    lr_scheduler_type="cosine",
+    warmup_steps=int(0.03 * total_steps),   # ใช้ได้ทั้ง transformers 4.x และ 5.x (5.x ตัด warmup_ratio ออก)
+    weight_decay=0.01,
+    bf16=use_bf16,
+    fp16=not use_bf16,
+    logging_steps=50,
+    eval_strategy="steps",
+    eval_steps=500,
+    save_strategy="steps",
+    save_steps=500,
+    save_total_limit=2,
+    load_best_model_at_end=True,
+    metric_for_best_model="eval_loss",
+    greater_is_better=False,
+    remove_unused_columns=False,
+    report_to="none",
+    seed=42,
+)
+
+trainer = Trainer(
+    model=model,
+    args=training_args,
+    train_dataset=train_dataset,
+    eval_dataset=eval_dataset,
+    data_collator=collate_fn,
+)
+
+# ==========================================
+# 🚀 เทรน (resume อัตโนมัติ)
+# ==========================================
+last_checkpoint = get_last_checkpoint(output_dir)
+if last_checkpoint is not None:
+    print(f"🔄 รันต่อจาก: {last_checkpoint}")
+    trainer.train(resume_from_checkpoint=last_checkpoint)
+else:
+    print("▶️ เริ่มเทรนใหม่")
+    trainer.train()
+
+# ==========================================
+# 💾 บันทึก
+# ==========================================
+trainer.save_model(output_dir)            # adapter + embed_tokens/lm_head ขนาด 541
+midi_tokenizer.save_params(os.path.join(output_dir, 'miditok_remi_params.json'))
+with open(os.path.join(output_dir, 'special_tokens_map.json'), 'w') as f:
+    json.dump(special_tokens_map, f, indent=1)
+with open(os.path.join(output_dir, 'special_tokens_map.pkl'), 'wb') as f:
+    pickle.dump(special_tokens_map, f)
+
+print(f"✅ เสร็จ · best checkpoint: {trainer.state.best_model_checkpoint} · eval_loss ดีที่สุด {trainer.state.best_metric}")
+print("ℹ️ ตอน inference: โหลด base 4-bit → resize_token_embeddings(541) → PeftModel.from_pretrained(output_dir)")
+
+6.#@title โหลดโมเดลที่เทรนแล้ว (รันครั้งเดียวต่อ session)
+import os, json
+import torch
+from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+from peft import PeftConfig, PeftModel
+from miditok import REMI
+
+MODEL_DIR = '/content/drive/MyDrive/ADTG/trained_model_llama3_v4/final_best'   # มาจาก checkpoint-2500
+
+# --- vocab ต้องตรงกับตอนเทรน: REMI 516 + special 25 = 541 ---
+midi_tokenizer = REMI(params=os.path.join(MODEL_DIR, 'miditok_remi_params.json'))
+with open(os.path.join(MODEL_DIR, 'special_tokens_map.json')) as f:
+    special_tokens_map = json.load(f)
+final_vocab_size = midi_tokenizer.vocab_size + len(special_tokens_map)
+PAD, BOS, EOS, SEP = (special_tokens_map[k] for k in ("PAD", "BOS", "EOS", "SEP"))
+
+# --- โหลด Llama 4-bit แบบเดียวกับตอนเทรน ---
+use_bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+compute_dtype = torch.bfloat16 if use_bf16 else torch.float16
+base_id = PeftConfig.from_pretrained(MODEL_DIR).base_model_name_or_path
+
+base = AutoModelForCausalLM.from_pretrained(
+    base_id,
+    quantization_config=BitsAndBytesConfig(
+        load_in_4bit=True,
+        bnb_4bit_use_double_quant=True,
+        bnb_4bit_quant_type="nf4",
+        bnb_4bit_compute_dtype=compute_dtype,
+    ),
+    device_map="auto",
+    attn_implementation="sdpa",
+    dtype=compute_dtype,          # transformers รุ่นเก่ากว่า 4.56 ให้เปลี่ยนเป็น torch_dtype=
+)
+
+# ⭐ ต้อง resize ให้เหลือ 541 ก่อนโหลด adapter ไม่งั้นขนาด embed_tokens / lm_head ไม่ตรงกัน
+base.resize_token_embeddings(final_vocab_size)
+for cfg in (base.config, base.generation_config):
+    cfg.pad_token_id, cfg.bos_token_id, cfg.eos_token_id = PAD, BOS, EOS
+base.config.use_cache = True      # ตอนเทรนปิดไว้ ตอน generate ต้องเปิดเพื่อความเร็ว
+
+model = PeftModel.from_pretrained(base, MODEL_DIR)
+model.eval()
+
+print(f"✅ โหลดโมเดลแล้ว: {base_id} + adapter จาก {MODEL_DIR}")
+print(f"   vocab {final_vocab_size} · dtype {'bf16' if use_bf16 else 'fp16'} · device {model.device}")
+
+7.#@title หาเพลงที่ไม่มี DRUMS
+import symusic
+import tqdm
+from collections import Counter
+import pandas as pd
+import pathlib
+
+# ==========================================
+# 🕵️‍♀️ Drums Track Inspector (นักสืบ Drums)
+# ==========================================
+
+midifile_folder = "/content/lmd_full"
+
+# ค้นหาไฟล์ .mid ทั้งหมด
+midi_paths = list(pathlib.Path(midifile_folder).rglob("*.mid"))
+
+print(f"Found {len(midi_paths)} files. Analyzing Tracks...")
+
+# ลิสต์สำหรับเก็บ path ของไฟล์ที่ไม่มีกลอง
+no_drums_files = []
+
+for path in tqdm.tqdm(midi_paths):
+    try:
+        # โหลดไฟล์ MIDI
+        # หมายเหตุ: symusic เวอร์ชันใหม่ใช้ Score(path) แทน from_file ได้
+        score = symusic.Score(path)
+
+        has_drums = False
+
+        # ดึง tracks ออกมาตรวจสอบทีละแทร็ก
+        for track in score.tracks:
+            # เช็คชื่อแทร็ก โดยแปลงเป็นตัวพิมพ์เล็กและตัดช่องว่างทิ้งเพื่อความแม่นยำ
+            track_name = track.name.strip().lower()
+
+            # ตรวจสอบว่าชื่อมีคำว่า drum หรือไม่ หรือใช้ค่า is_drum ของ MIDI (channel 10)
+            if "drum" in track_name or track.is_drum:
+                has_drums = True
+                break # เจอแล้ว หยุดค้นหาในไฟล์นี้ได้เลย
+
+        # ถ้าตรวจสอบทุกแทร็กแล้วไม่พบกลอง ให้บันทึกชื่อไฟล์ไว้
+        if not has_drums:
+            no_drums_files.append(str(path))
+
+    except Exception as e:
+        # ข้ามไฟล์ที่อ่านไม่ได้หรือไฟล์เสีย
+        pass
+
+print(f"\n✅ พบไฟล์ที่ไม่มี Drums ทั้งหมด: {len(no_drums_files)} ไฟล์ จาก {len(midi_paths)} ไฟล์")
+
+# บันทึกรายชื่อไฟล์ลง Pandas DataFrame แล้วเซฟเป็น CSV
+df = pd.DataFrame({"File_Path": no_drums_files})
+df.to_csv("midi_without_drums.csv", index=False)
+print("💾 บันทึกรายชื่อลงไฟล์ 'midi_without_drums.csv' เรียบร้อยแล้ว!")
+
+7.1#@title หาเพลงที่ไม่มี DRUMS และ time signature ไม่ใช่ 4/4
+import symusic
+import tqdm
+import pandas as pd
+import pathlib
+
+# ==========================================
+# 🕵️‍♀️ No-Drums & Non-4/4 Inspector
+# ==========================================
+
+midifile_folder = "/content/lmd_full"
+
+# ค้นหาไฟล์ .mid ทั้งหมด
+midi_paths = list(pathlib.Path(midifile_folder).rglob("*.mid"))
+
+print(f"Found {len(midi_paths)} files. Analyzing Tracks and Time Signatures...")
+
+# ลิสต์สำหรับเก็บข้อมูลไฟล์ที่ตรงเงื่อนไข
+target_files = []
+
+for path in tqdm.tqdm(midi_paths):
+    try:
+        # โหลดไฟล์ MIDI
+        score = symusic.Score(path)
+
+        # --- 1. ตรวจสอบว่ามีกลองหรือไม่ ---
+        has_drums = False
+        for track in score.tracks:
+            track_name = track.name.strip().lower()
+            if "drum" in track_name or track.is_drum:
+                has_drums = True
+                break
+
+        # ถ้ามีกลอง ให้ข้ามไฟล์นี้ไปเลย
+        if has_drums:
+            continue
+
+        # --- 2. ตรวจสอบ Time Signature ว่าไม่ใช่ 4/4 ---
+        is_not_4_4 = False
+        current_ts = "4/4 (Default)" # ค่าเริ่มต้นของ MIDI กรณีไม่ได้ระบุไว้คือ 4/4
+
+        # เช็คว่าไฟล์นี้มีการระบุ Time Signature ไว้หรือไม่
+        if len(score.time_signatures) > 0:
+            # ดึง Time Signature ตัวแรกสุดของเพลงมาเช็ค
+            first_ts = score.time_signatures[0]
+            num = first_ts.numerator
+            den = first_ts.denominator
+            current_ts = f"{num}/{den}"
+
+            # ถ้าตัวเลขตัวบน (numerator) หรือตัวล่าง (denominator) ไม่ใช่ 4
+            if num != 4 or den != 4:
+                is_not_4_4 = True
+
+        # ถ้าไฟล์นี้ไม่มีกลอง (ผ่านด่านบนมาได้) และ "ไม่ใช่ 4/4"
+        if is_not_4_4:
+            target_files.append({
+                "File_Path": str(path),
+                "Time_Signature": current_ts
+            })
+
+    except Exception as e:
+        # ข้ามไฟล์ที่อ่านไม่ได้หรือไฟล์เสีย
+        pass
+
+print(f"\n✅ พบไฟล์ที่ไม่มี Drums และไม่ใช่ 4/4 ทั้งหมด: {len(target_files)} ไฟล์ จาก {len(midi_paths)} ไฟล์")
+
+# บันทึกรายชื่อไฟล์ลง Pandas DataFrame (คราวนี้เก็บค่า Time Signature มาให้ดูด้วย)
+df = pd.DataFrame(target_files)
+
+# เช็คว่ามีข้อมูลก่อนเซฟหรือไม่
+if not df.empty:
+    df.to_csv("midi_no_drums_not_44.csv", index=False)
+    print("💾 บันทึกรายชื่อลงไฟล์ 'midi_no_drums_not_44.csv' เรียบร้อยแล้ว!")
+else:
+    print("🤷‍♂️ ไม่พบไฟล์ที่ตรงเงื่อนไขเลยในโฟลเดอร์นี้")
+
+8.#@title ให้ AI สร้างกลอง จาก file test ของฉัน → บันทึกเป็นไฟล์ MIDI ที่มีเฉพาะแทร็กกลอง
+import os, re, json, random, collections
+import torch, symusic
+from tqdm.auto import tqdm
+
+# ==========================================
+# ⚙️ ตั้งค่า
+# ==========================================
+# 1. ใส่ Path ไฟล์ของคุณที่ INPUT_MIDI
+INPUT_MIDI      = '/content/test/500524ccf72ba6163e22c577e8b0a11f_testnodrum.mid'
+DATASET_ROOT    = '/content/Drum_Dataset_With_Genre/'
+OUT_DIR         = '/content/drive/MyDrive/ADTG/generated_drums'
+
+# 2. ต้องระบุ GENRE (เช่น 'Pop', 'Rock', 'Jazz')
+# เพราะถ้าเป็น None โค้ดจะดึงชื่อโฟลเดอร์ 'test' ไปใช้และเกิด Error
+GENRE           = 'Pop'
+
+DEFAULT_SECTION = 'VERSE'  # ใช้กับช่วงที่ไม่มี marker ชื่อท่อน
+MAX_WINDOWS     = None     # ทดสอบเร็ว ๆ ใส่เช่น 4 (= 16 ห้องแรก) · None = ทั้งเพลง
+TEMPERATURE     = 0.9      # ต่ำ = เล่นตามแบบที่พบบ่อย · สูง = แปลกใหม่ขึ้น
+TOP_P           = 0.95
+SEED            = 42
+
+BARS_PER_CHUNK  = 4        # ต้องเท่ากับตอนเทรน
+MAX_LENGTH      = 2048
+MIN_GEN_ROOM    = 768      # เว้นที่ให้โมเดลเขียนกลอง (ส่วนกลองยาว ≤ 593 โทเคนใน 99% ของข้อมูลเทรน) ถ้า input ยาวเกิน → ลดเป็น 2/1 ห้อง
+SAVE_ORIGINAL_DRUMS = True # ถ้าไฟล์ต้นฉบับมีกลอง บันทึกกลองต้นฉบับ (เฉพาะแทร็กกลอง) ไว้เทียบด้วย
+
+assert 'model' in globals() and 'midi_tokenizer' in globals(), "รันเซลล์ 1) โหลดโมเดล ก่อน"
+
+GENRES = ['Blues', 'Country', 'Electronic', 'Jazz', 'Pop', 'RnB', 'Classical',
+          'Disco', 'Hiphop', 'Metal', 'Reggae', 'Rock']
+GM_DRUMS = {35: 'Kick', 36: 'Kick', 37: 'Side stick', 38: 'Snare', 40: 'Snare', 39: 'Clap',
+            42: 'Hi-hat ปิด', 44: 'Hi-hat เหยียบ', 46: 'Hi-hat เปิด', 41: 'Tom', 43: 'Tom', 45: 'Tom',
+            47: 'Tom', 48: 'Tom', 50: 'Tom', 49: 'Crash', 57: 'Crash', 52: 'China', 55: 'Splash',
+            51: 'Ride', 59: 'Ride', 53: 'Ride bell', 54: 'Tambourine', 56: 'Cowbell', 69: 'Cabasa', 70: 'Maracas'}
+
+# ==========================================
+# 🔧 ฟังก์ชันตัดช่วง
+# ==========================================
+section_priority = [
+    ('prechorus', 'PRECHORUS'), ('chorus', 'CHORUS'), ('refrain', 'CHORUS'), ('verse', 'VERSE'),
+    ('setup', 'INTRO'), ('intro', 'INTRO'), ('prelude', 'INTRO'),
+    ('ending', 'OUTRO'), ('outro', 'OUTRO'), ('postlude', 'OUTRO'), ('coda', 'OUTRO'), ('fine', 'OUTRO'),
+    ('interlude', 'BRIDGE'), ('bridge', 'BRIDGE'), ('solo', 'SOLO'), ('instrumental', 'INST'), ('inst', 'INST'),
+]
+
+def normalize_section_name(text):
+    squashed = re.sub(r'[^a-z]', '', text.lower())
+    for key, val in section_priority:
+        if key in squashed:
+            return val
+    return 'OTHER'
+
+def ticks_per_bar(score, t):
+    num, den = 4, 4
+    for ts in score.time_signatures:
+        if ts.time <= t:
+            num, den = ts.numerator, ts.denominator
+        else:
+            break
+    return max(1, int(score.ticks_per_quarter * 4 * num / den))
+
+def to_ids(tok_seq):
+    if hasattr(tok_seq, 'ids'):
+        return tok_seq.ids
+    if isinstance(tok_seq, list):
+        return [i for s in tok_seq for i in (s.ids if hasattr(s, 'ids') else s)]
+    return list(tok_seq)
+
+def section_spans(score):
+    song_end = score.end()
+    by_time = {}
+    for m in score.markers:
+        label = normalize_section_name(m.text)
+        if m.time not in by_time or (by_time[m.time] == 'OTHER' and label != 'OTHER'):
+            by_time[m.time] = label
+    times = sorted(t for t in by_time if t < song_end)
+    spans = []
+    if not times:
+        spans.append((0, song_end, DEFAULT_SECTION))
+    elif times[0] > 0:
+        spans.append((0, times[0], 'INTRO'))
+    for i, t in enumerate(times):
+        end = times[i + 1] if i + 1 < len(times) else song_end
+        spans.append((t, end, by_time[t] if by_time[t] != 'OTHER' else DEFAULT_SECTION))
+    return [s for s in spans if s[1] > s[0]]
+
+def instrument_ids(score, w_start, w_end):
+    sub = score.clip(w_start, w_end).shift_time(-w_start)
+    insts = [t for t in sub.tracks if not t.is_drum and len(t.notes) > 0]
+    if not insts:
+        return None
+    sub.tracks = insts
+    return to_ids(midi_tokenizer(sub))
+
+def plan_windows(score, stats):
+    plan = []
+    for start, end, label in section_spans(score):
+        w_start = start
+        while w_start < end:
+            bar = ticks_per_bar(score, w_start)
+            n_bars = BARS_PER_CHUNK
+            w_end = min(w_start + n_bars * bar, end)
+            if w_end - w_start < bar // 2:
+                break
+            while True:
+                ids = instrument_ids(score, w_start, w_end)
+                if ids is None or len(ids) + 4 <= MAX_LENGTH - MIN_GEN_ROOM or n_bars == 1:
+                    break
+                n_bars //= 2
+                w_end = min(w_start + n_bars * bar, end)
+            if ids is None:
+                stats['ช่วงที่ไม่มีเครื่องดนตรี (เว้นว่าง)'] += 1
+            elif len(ids) + 4 > MAX_LENGTH - MIN_GEN_ROOM:
+                stats['ช่วงที่ input ยาวเกิน (เว้นว่าง)'] += 1
+            else:
+                plan.append((w_start, w_end, label, ids))
+            w_start = w_end
+    return plan
+
+# ==========================================
+# 🤖 ฟังก์ชัน generate + แปลงกลับเป็นโน้ต
+# ==========================================
+SUPPRESS = [i for tok, i in midi_tokenizer.vocab.items()
+            if tok.startswith('Chord_') or (tok.startswith('Program_') and tok != 'Program_-1')]
+SUPPRESS += [v for k, v in special_tokens_map.items() if k != 'EOS']
+
+@torch.no_grad()
+def generate_drum_ids(prompt):
+    x = torch.tensor([prompt], dtype=torch.long, device=model.device)
+    out = model.generate(
+        input_ids=x,
+        attention_mask=torch.ones_like(x),
+        do_sample=True,
+        temperature=TEMPERATURE,
+        top_p=TOP_P,
+        max_new_tokens=MAX_LENGTH - len(prompt),
+        suppress_tokens=SUPPRESS,
+        eos_token_id=EOS,
+        pad_token_id=PAD,
+    )
+    gen = out[0, len(prompt):].tolist()
+    if EOS in gen:
+        return gen[:gen.index(EOS)], True
+    return gen, False
+
+def drum_notes_from_ids(ids, tpq, w_start, w_len):
+    s = midi_tokenizer.decode(ids)
+    if s.ticks_per_quarter != tpq:
+        s = s.resample(tpq)
+    notes = []
+    for tr in s.tracks:
+        for n in tr.notes:
+            if 0 <= n.time < w_len:
+                notes.append(symusic.Note(n.time + w_start, max(1, min(n.duration, w_len - n.time)),
+                                          n.pitch, n.velocity))
+    return notes
+
+def drum_only_score(score, notes, name):
+    out = score.copy()
+    tr = symusic.Track(name=name, program=0, is_drum=True)
+    for n in sorted(notes, key=lambda n: (n.time, n.pitch)):
+        tr.notes.append(n)
+    out.tracks = [tr] # <--- กำหนดให้มีแทร็กเดียวคือแทร็กกลอง (AI)
+    return out
+
+def summarize(notes):
+    c = collections.Counter(GM_DRUMS.get(n.pitch, f'อื่น ๆ') for n in notes)
+    return ' · '.join(f'{k} {v}' for k, v in c.most_common(6))
+
+# ==========================================
+# 📂 เลือกเพลง
+# ==========================================
+def pick_input():
+    if INPUT_MIDI:
+        genre = GENRE or os.path.basename(os.path.dirname(INPUT_MIDI))
+        return INPUT_MIDI, genre
+    # หากไม่มี INPUT_MIDI จะดึงแบบสุ่มจาก DATA_DIR
+    with open(os.path.join(DATA_DIR, 'drum_llama_v4_val.json')) as f:
+        val_songs = sorted({d['song'] for d in json.load(f)})
+    song = random.Random(SEED).choice(val_songs)
+    genre, song_id = song.split('/', 1)
+    for dp, _, fs in os.walk(DATASET_ROOT):
+        if os.path.basename(dp) == genre:
+            for fn in fs:
+                if os.path.splitext(fn)[0] == song_id and fn.lower().endswith(('.mid', '.midi')):
+                    return os.path.join(dp, fn), GENRE or genre
+    raise FileNotFoundError(f"ไม่พบ {song} ใน {DATASET_ROOT} — unzip ชุดข้อมูลก่อน หรือกำหนด INPUT_MIDI เอง")
+
+# ==========================================
+# ▶️ รัน
+# ==========================================
+def main():
+    random.seed(SEED); torch.manual_seed(SEED)
+    midi_path, genre = pick_input()
+    if genre not in GENRES:
+        raise ValueError(f"แนว '{genre}' ไม่อยู่ในรายการที่โมเดลรู้จัก {GENRES} — กำหนด GENRE เอง")
+
+    song_id = os.path.splitext(os.path.basename(midi_path))[0]
+    score = symusic.Score(midi_path)
+    tpq = score.ticks_per_quarter
+
+    stats = collections.Counter()
+    plan = plan_windows(score, stats)
+    if MAX_WINDOWS:
+        plan = plan[:MAX_WINDOWS]
+    print(f"🎵 {song_id} · แนว {genre} · TPQ {tpq} · {len(plan)} ช่วง "
+          f"· ท่อน {dict(collections.Counter(p[2] for p in plan))}")
+
+    ai_notes = []
+    for w_start, w_end, label, inp_ids in tqdm(plan, desc='generate'):
+        prompt = [BOS, special_tokens_map[genre], special_tokens_map[label]] + inp_ids + [SEP]
+        ids, ended = generate_drum_ids(prompt)
+        stats['จบด้วย EOS' if ended else 'ไม่เจอ EOS (ถูกตัดที่ความยาวสูงสุด)'] += 1
+        try:
+            ai_notes += drum_notes_from_ids(ids, tpq, w_start, w_end - w_start)
+        except Exception as e:
+            stats[f'แปลงโทเคนไม่ได้ ({type(e).__name__})'] += 1
+
+    os.makedirs(OUT_DIR, exist_ok=True)
+    safe = re.sub(r'[^\w\-]+', '_', song_id)[:60]
+    tag = f"{safe}_{genre}_T{TEMPERATURE}_seed{SEED}"
+
+    # บันทึกไฟล์ที่สร้าง
+    ai_path = os.path.join(OUT_DIR, f"{tag}_AI_drums.mid")
+    drum_only_score(score, ai_notes, 'AI Drums').dump_midi(ai_path)
+
+    print(f"\n✅ บันทึกกลองที่ AI สร้าง (มีแทร็กกลองอย่างเดียว): {ai_path}")
+    print(f"   โน้ตกลอง {len(ai_notes)} ตัว → {summarize(ai_notes)}")
+
+    orig = [n for t in score.tracks if t.is_drum for n in t.notes]
+    if SAVE_ORIGINAL_DRUMS and orig:
+        if plan:
+            last = plan[-1][1]
+            orig = [n for n in orig if n.time < last]
+        orig_path = os.path.join(OUT_DIR, f"{safe}_{genre}_ORIGINAL_drums.mid")
+        drum_only_score(score, orig, 'Original Drums').dump_midi(orig_path)
+        print(f"📎 กลองต้นฉบับไว้เทียบ: {orig_path}")
+        print(f"   โน้ตกลอง {len(orig)} ตัว → {summarize(orig)}")
+
+    print(f"📊 {dict(stats)}")
+    return ai_path
+
+if __name__ == '__main__':
+    ai_midi_path = main()
+
+9. พัฒนา web app
+
